@@ -53,7 +53,7 @@ jobs:
           fetch-depth: 1
 
       - name: Initialize Build Environment
-        run: echo "BUILD_START_TIME=$(date +%s)" >> $GITHUB_ENV
+        run: echo "BUILD_START_TIME=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Clone Kernel Source
         run: |
@@ -65,15 +65,15 @@ jobs:
         run: |
           CLEAN_INPUT=$(echo "${{ inputs.LOCALVERSION }}" | sed 's/^-//')
           FINAL_LOCAL="-${CLEAN_INPUT}"
-          
-          echo "KERNEL_NAME_STRING=$FINAL_LOCAL" >> $GITHUB_ENV
+
+          echo "KERNEL_NAME_STRING=$FINAL_LOCAL" >> "$GITHUB_ENV"
           echo "Kernel string configured: $FINAL_LOCAL"
 
           KVER_MAJOR=$(grep -m1 '^VERSION =' Makefile | tr -d ' ' | cut -d'=' -f2)
           KVER_PATCH=$(grep -m1 '^PATCHLEVEL =' Makefile | tr -d ' ' | cut -d'=' -f2)
           KVER_SUB=$(grep -m1 '^SUBLEVEL =' Makefile | tr -d ' ' | cut -d'=' -f2)
           FULL_KVER="${KVER_MAJOR}.${KVER_PATCH}.${KVER_SUB}"
-          echo "KERNEL_VERSION=$FULL_KVER" >> $GITHUB_ENV
+          echo "KERNEL_VERSION=$FULL_KVER" >> "$GITHUB_ENV"
           echo "Detected version: $FULL_KVER"
 
       - name: Install Build Dependencies
@@ -100,13 +100,13 @@ jobs:
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
           curl -LSs "https://raw.githubusercontent.com/manipvlator/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
-          
+
           KSU_TAG=$(curl -s https://api.github.com/repos/backslashxx/KernelSU/releases/latest | grep -o '"tag_name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)
           KSU_URL="${KSU_TAG:+https://github.com/backslashxx/KernelSU/releases/tag/$KSU_TAG}"
-          echo "KSU_LINK=${KSU_URL:-https://github.com/backslashxx/KernelSU/releases}" >> $GITHUB_ENV
-          
+          echo "KSU_LINK=${KSU_URL:-https://github.com/backslashxx/KernelSU/releases}" >> "$GITHUB_ENV"
+
           APK_URL=$(curl -s https://api.github.com/repos/backslashxx/KernelSU/releases/latest | grep '"browser_download_url":' | grep '\.apk"' | cut -d '"' -f 4 | head -n 1)
-          echo "KSU_APK_URL=$APK_URL" >> $GITHUB_ENV
+          echo "KSU_APK_URL=$APK_URL" >> "$GITHUB_ENV"
 
       - name: Restore AOSP Clang Cache
         id: clang-cache
@@ -126,7 +126,7 @@ jobs:
 
           FILE_SIZE=$(stat -c%s "aosp_clang.archive" 2>/dev/null || stat -f%z "aosp_clang.archive" 2>/dev/null || echo 0)
           echo "Downloaded file size: $FILE_SIZE bytes"
-          
+
           if [ "$FILE_SIZE" -lt 50000000 ]; then
             echo "Error: Downloaded file is too small. Server may have blocked the request or returned an error page."
             rm -f aosp_clang.archive
@@ -144,7 +144,7 @@ jobs:
           [ -f scripts/dtc/dtc-parser.tab.h ] && sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-parser.tab.h || true
 
           export PATH="$GITHUB_WORKSPACE/$CLANG_DIR/bin:$PATH"
-          make O=$OUT_DIR ARCH=${{ env.ARCH }} CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ${{ env.DEFCONFIG }}
+          make O="$OUT_DIR" ARCH="${{ env.ARCH }}" CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- "${{ env.DEFCONFIG }}"
 
           enable_config() { ./scripts/config --file "$OUT_DIR/.config" --enable "$1"; }
           disable_config() { ./scripts/config --file "$OUT_DIR/.config" --disable "$1"; }
@@ -168,17 +168,18 @@ jobs:
             disable_config CONFIG_KPROBES
           fi
 
-          make O=$OUT_DIR ARCH=${{ env.ARCH }} CC=clang olddefconfig
+          make O="$OUT_DIR" ARCH="${{ env.ARCH }}" CC=clang olddefconfig
 
       - name: Build Kernel
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
+          set -o pipefail
           export PATH="/usr/lib/ccache:$GITHUB_WORKSPACE/$CLANG_DIR/bin:$PATH"
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$CLANG_DIR/lib64:$LD_LIBRARY_PATH"
           export KBUILD_BUILD_USER="${{ env.BUILD_USER }}"
           export KBUILD_BUILD_HOST="${{ env.BUILD_HOST }}"
-          
-          make -j$(nproc --all) O=$OUT_DIR ARCH=${{ env.ARCH }} \
+
+          make -j"$(nproc --all)" O="$OUT_DIR" ARCH="${{ env.ARCH }}" \
             CC="ccache clang" \
             HOSTCC="ccache clang" \
             HOSTCXX="ccache clang++" \
@@ -197,19 +198,25 @@ jobs:
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
           IMAGE=$(find "$PWD/$OUT_DIR/arch/arm64/boot" -name "Image.gz-dtb" 2>/dev/null | head -n1)
-          
+          if [ -z "$IMAGE" ] || [ ! -f "$IMAGE" ]; then
+            echo "Error: Image.gz-dtb not found!"
+            exit 1
+          fi
+
           cd "$GITHUB_WORKSPACE"
+          rm -rf AnyKernel3
           git clone --depth=1 -b original https://github.com/ExXyrou/AnyKernel3 AnyKernel3
           cp "$IMAGE" AnyKernel3/
-          
+
           FINAL_LOCALVER=$(echo "${{ env.KERNEL_NAME_STRING }}" | sed 's/^-//')
           sed -i -E 's/^(kernel\.string=).*/\1'"$FINAL_LOCALVER"'/' AnyKernel3/anykernel.sh
-
           sed -i "s/^device\.name1=.*/device.name1=lavender/" AnyKernel3/anykernel.sh
-          
+
           ZIP_NAME="lavender-${{ env.KERNEL_VERSION }}${{ env.KERNEL_NAME_STRING }}-$(date +'%Y%d%m').zip"
 
-          cd AnyKernel3 && zip -r9 "$ZIP_NAME" * -x ".git/*"
+          cd AnyKernel3
+          zip -r9 "$ZIP_NAME" * -x ".git/*"
+          echo "zip_path=$PWD/$ZIP_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Send Telegram Notification (Success)
         if: success()
@@ -217,13 +224,13 @@ jobs:
           CAM_TYPE=$([ "${{ inputs.BUILD_NEWCAM }}" == "true" ] && echo "newcam" || echo "oldcam")
 
           if [ "${{ inputs.INJECT_KSU }}" == "true" ]; then
-            KSU_TEXT='<code>kernelsu</code>'
+            KSU_TEXT='<code>xxksu</code>'
           else
             KSU_TEXT='<code>none</code>'
           fi
 
           MESSAGE=$(printf '📱 <b>Device:</b> <code>lavender</code>\n🏷️ <b>Kernel Name:</b> <code>%s%s</code>\n⚙️ <b>Kernel Type:</b> <code>HMP</code>\n📷 <b>Build Type:</b> <code>%s</code>\n🦊 <b>KSU:</b> %s\n🛠️ <b>Clang Compiler:</b> <code>AOSP Clang r383902</code>\n\n<b>By:</b> %s' "${{ env.KERNEL_VERSION }}" "${{ env.KERNEL_NAME_STRING }}" "$CAM_TYPE" "$KSU_TEXT" "${{ env.TELEGRAM_USERNAME }}")
-          
+
           curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendDocument" \
             -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
             -F message_thread_id="471" \
@@ -235,10 +242,18 @@ jobs:
         if: failure()
         run: |
           MESSAGE=$(printf '❌ <b>BUILD FAILED</b>\n\n💥 <i>Check build.log for details.</i>\n\n<b>By:</b> %s' "${{ env.TELEGRAM_USERNAME }}")
-          
-          curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendDocument" \
-            -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
-            -F message_thread_id="342" \
-            -F document="@${{ env.KERNEL_DIR }}/build.log" \
-            -F parse_mode="HTML" \
-            -F caption="$MESSAGE"
+
+          if [ -f "${{ env.KERNEL_DIR }}/build.log" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendDocument" \
+              -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
+              -F message_thread_id="342" \
+              -F document="@${{ env.KERNEL_DIR }}/build.log" \
+              -F parse_mode="HTML" \
+              -F caption="$MESSAGE"
+          else
+            curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendMessage" \
+              -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
+              -F message_thread_id="342" \
+              -F parse_mode="HTML" \
+              -F text="$MESSAGE"
+          fi
