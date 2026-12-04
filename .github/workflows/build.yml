@@ -99,7 +99,7 @@ jobs:
         if: ${{ inputs.INJECT_KSU == true }}
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
-          curl -LSs "https://raw.githubusercontent.com/backslashxx/KernelSU/refs/heads/master/kernel/setup.sh" | bash -s master
+          curl -LSs "https://raw.githubusercontent.com/manipvlator/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
           
           KSU_TAG=$(curl -s https://api.github.com/repos/backslashxx/KernelSU/releases/latest | grep -o '"tag_name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)
           KSU_URL="${KSU_TAG:+https://github.com/backslashxx/KernelSU/releases/tag/$KSU_TAG}"
@@ -165,6 +165,7 @@ jobs:
           if [ "${{ inputs.INJECT_KSU }}" == "true" ]; then
             enable_config CONFIG_KSU
             enable_config CONFIG_KSU_TAMPER_SYSCALL_TABLE
+            disable_config CONFIG_KPROBES
           fi
 
           make O=$OUT_DIR ARCH=${{ env.ARCH }} CC=clang olddefconfig
@@ -209,18 +210,6 @@ jobs:
           ZIP_NAME="lavender-${{ env.KERNEL_VERSION }}${{ env.KERNEL_NAME_STRING }}-$(date +'%Y%d%m').zip"
 
           cd AnyKernel3 && zip -r9 "$ZIP_NAME" * -x ".git/*"
-          
-          if [ "${{ inputs.INJECT_KSU }}" == "true" ] && [ -n "${{ env.KSU_APK_URL }}" ]; then
-            echo "Downloading Manager APK..."
-            cd "$GITHUB_WORKSPACE"
-            curl -LSs "${{ env.KSU_APK_URL }}" -o manager.apk
-            
-            WRAPPER_ZIP="Bundle_${ZIP_NAME}"
-            zip -j "$WRAPPER_ZIP" "AnyKernel3/$ZIP_NAME" "manager.apk"
-            echo "zip_path=$GITHUB_WORKSPACE/$WRAPPER_ZIP" >> "$GITHUB_OUTPUT"
-          else
-            echo "zip_path=$GITHUB_WORKSPACE/AnyKernel3/$ZIP_NAME" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Send Telegram Notification (Success)
         if: success()
@@ -228,7 +217,7 @@ jobs:
           CAM_TYPE=$([ "${{ inputs.BUILD_NEWCAM }}" == "true" ] && echo "newcam" || echo "oldcam")
 
           if [ "${{ inputs.INJECT_KSU }}" == "true" ]; then
-            KSU_TEXT='<code>xxksu</code>'
+            KSU_TEXT='<code>kernelsu</code>'
           else
             KSU_TEXT='<code>none</code>'
           fi
