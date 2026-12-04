@@ -36,7 +36,7 @@ env:
   BUILD_USER: xiaomi
   BUILD_HOST: redmi
   BOT_API: 8659587120:AAEEQZ1aD5SkUXoUQJYBXhOA7dinaUcLuJA
-  TELEGRAM_GROUP_ID: -1004324974450
+  TELEGRAM_GROUP_ID: -1005720263880
   TELEGRAM_USERNAME: "@exxyrou"
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
 
@@ -233,7 +233,6 @@ jobs:
 
           curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendDocument" \
             -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
-            -F message_thread_id="471" \
             -F document="@${{ steps.img.outputs.zip_path }}" \
             -F parse_mode="HTML" \
             -F caption="$MESSAGE"
@@ -246,14 +245,12 @@ jobs:
           if [ -f "${{ env.KERNEL_DIR }}/build.log" ]; then
             curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendDocument" \
               -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
-              -F message_thread_id="342" \
               -F document="@${{ env.KERNEL_DIR }}/build.log" \
               -F parse_mode="HTML" \
               -F caption="$MESSAGE"
           else
             curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendMessage" \
               -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
-              -F message_thread_id="342" \
               -F parse_mode="HTML" \
               -F text="$MESSAGE"
           fi
