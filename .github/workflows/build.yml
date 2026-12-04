@@ -18,7 +18,7 @@ on:
         default: false
         type: boolean
       INJECT_KSU:
-        description: '🦊 Inject KernelSU (backslashxx)'
+        description: '🦊 Inject KernelSU'
         required: true
         default: false
         type: boolean
