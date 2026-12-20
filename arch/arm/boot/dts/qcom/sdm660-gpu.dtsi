@@ -67,10 +67,11 @@
 
 		qcom,chipid = <0x05010200>;
 
-		qcom,initial-pwrlevel = <6>;
+		/* Start at 266 MHz for smoother UI wake-up */
+		qcom,initial-pwrlevel = <5>;
 
-		/* <HZ/12> */
-		qcom,idle-timeout = <64>;
+		/* Slightly longer idle timeout to prevent stuttering during UI animations */
+		qcom,idle-timeout = <80>;
 
 		qcom,highest-bank-bit = <14>;
 
@@ -87,8 +88,7 @@
 		clock-names = "core_clk", "iface_clk", "rbbmtimer_clk",
 			"mem_clk", "alt_mem_iface_clk", "rbcpr_clk";
 
-		/* To disable GPU wake up on touch event */
-		qcom,disable-wake-on-touch;
+		/* Wake-on-touch enabled (qcom,disable-wake-on-touch removed) */
 
 		/* Bus Scale Settings */
 		qcom,gpubw-dev = <&gpubw>;
@@ -121,13 +121,13 @@
 		vddcx-supply = <&gdsc_gpu_cx>;
 		vdd-supply = <&gdsc_gpu_gx>;
 
-		/* Cx ipeak limit supprt */
+		/* Cx ipeak limit support */
 		qcom,gpu-cx-ipeak = <&cx_ipeak_lm 1>;
 		qcom,gpu-cx-ipeak-clk = <647000000>;
 
-		/* CPU latency parameter */
-		qcom,pm-qos-active-latency = <518>;
-		qcom,pm-qos-wakeup-latency = <518>;
+		/* CPU latency parameter (slightly tightened for faster IRQ handling) */
+		qcom,pm-qos-active-latency = <400>;
+		qcom,pm-qos-wakeup-latency = <400>;
 
 		/* Quirks */
 		qcom,gpu-quirk-dp2clockgating-disable;
@@ -136,11 +136,11 @@
 		/* Enable context aware freq. scaling */
 		qcom,enable-ca-jump;
 
-		/* Context aware jump busy penalty in us */
-		qcom,ca-busy-penalty = <12000>;
+		/* Context aware jump busy penalty in us (faster ramp-up) */
+		qcom,ca-busy-penalty = <8000>;
 
-		/* Context aware jump target power level */
-		qcom,ca-target-pwrlevel = <3>;
+		/* Context aware jump target power level (588 MHz for heavy UI/blur) */
+		qcom,ca-target-pwrlevel = <2>;
 
 		qcom,gpu-speed-bin = <0x41a0 0x1fe00000 21>;
 
@@ -183,9 +183,9 @@
 
 				qcom,speed-bin = <0>;
 
-				qcom,initial-pwrlevel = <6>;
+				qcom,initial-pwrlevel = <5>;
 
-				/* TURBO */
+				/* TURBO (750 MHz) */
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
 					qcom,gpu-freq = <750000000>;
@@ -226,17 +226,17 @@
 					reg = <4>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
-					qcom,bus-max = <9>;
+					qcom,bus-min = <7>;
+					qcom,bus-max = <10>;
 				};
 
 				/* Low SVS */
 				qcom,gpu-pwrlevel@5 {
 					reg = <5>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -264,9 +264,9 @@
 
 				qcom,speed-bin = <157>;
 
-				qcom,initial-pwrlevel = <6>;
+				qcom,initial-pwrlevel = <5>;
 
-				/* TURBO */
+				/* TURBO (750 MHz) */
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
 					qcom,gpu-freq = <750000000>;
@@ -307,17 +307,17 @@
 					reg = <4>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
-					qcom,bus-max = <9>;
+					qcom,bus-min = <7>;
+					qcom,bus-max = <10>;
 				};
 
 				/* Low SVS */
 				qcom,gpu-pwrlevel@5 {
 					reg = <5>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -345,9 +345,9 @@
 
 				qcom,speed-bin = <146>;
 
-				qcom,initial-pwrlevel = <6>;
+				qcom,initial-pwrlevel = <5>;
 
-				/* TURBO */
+				/* TURBO (750 MHz) */
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
 					qcom,gpu-freq = <750000000>;
@@ -388,17 +388,17 @@
 					reg = <4>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
-					qcom,bus-max = <9>;
+					qcom,bus-min = <7>;
+					qcom,bus-max = <10>;
 				};
 
 				/* Low SVS */
 				qcom,gpu-pwrlevel@5 {
 					reg = <5>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -426,9 +426,9 @@
 
 				qcom,speed-bin = <135>;
 
-				qcom,initial-pwrlevel = <6>;
+				qcom,initial-pwrlevel = <5>;
 
-				/* TURBO */
+				/* TURBO (750 MHz) */
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
 					qcom,gpu-freq = <750000000>;
@@ -469,17 +469,17 @@
 					reg = <4>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
-					qcom,bus-max = <9>;
+					qcom,bus-min = <7>;
+					qcom,bus-max = <10>;
 				};
 
 				/* Low SVS */
 				qcom,gpu-pwrlevel@5 {
 					reg = <5>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -507,14 +507,14 @@
 
 				qcom,speed-bin = <78>;
 
-				qcom,initial-pwrlevel = <2>;
+				qcom,initial-pwrlevel = <1>;
 
 				/* SVS */
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
+					qcom,bus-min = <7>;
 					qcom,bus-max = <11>;
 				};
 
@@ -522,9 +522,9 @@
 				qcom,gpu-pwrlevel@1 {
 					reg = <1>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -552,7 +552,7 @@
 
 				qcom,speed-bin = <90>;
 
-				qcom,initial-pwrlevel = <3>;
+				qcom,initial-pwrlevel = <2>;
 
 				/* SVS_L1 */
 				qcom,gpu-pwrlevel@0 {
@@ -568,7 +568,7 @@
 					reg = <1>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
+					qcom,bus-min = <7>;
 					qcom,bus-max = <11>;
 				};
 
@@ -576,9 +576,9 @@
 				qcom,gpu-pwrlevel@2 {
 					reg = <2>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
@@ -606,7 +606,7 @@
 
 				qcom,speed-bin = <122>;
 
-				qcom,initial-pwrlevel = <4>;
+				qcom,initial-pwrlevel = <3>;
 
 				/* NOM */
 				qcom,gpu-pwrlevel@0 {
@@ -631,17 +631,17 @@
 					reg = <2>;
 					qcom,gpu-freq = <370000000>;
 					qcom,bus-freq = <8>;
-					qcom,bus-min = <6>;
-					qcom,bus-max = <9>;
+					qcom,bus-min = <7>;
+					qcom,bus-max = <10>;
 				};
 
 				/* Low SVS */
 				qcom,gpu-pwrlevel@3 {
 					reg = <3>;
 					qcom,gpu-freq = <266000000>;
-					qcom,bus-freq = <3>;
-					qcom,bus-min = <3>;
-					qcom,bus-max = <6>;
+					qcom,bus-freq = <5>;
+					qcom,bus-min = <4>;
+					qcom,bus-max = <7>;
 				};
 
 				/* Min SVS */
