@@ -551,7 +551,6 @@
 		interrupt-names = "cpr";
 		qcom,cpr-ctrl-name = "gfx";
 
-
 		qcom,cpr-sensor-time = <1000>;
 		qcom,cpr-loop-time = <5000000>;
 		qcom,cpr-idle-cycles = <15>;
@@ -588,9 +587,10 @@
 				qcom,cpr-voltage-ceiling =
 					<535000  595000  675000  740000
 					 820000  875000 1020000>;
+				/* Relaxed corner 7 floor slightly from 1020000 -> 980000 */
 				qcom,cpr-voltage-floor =
 					<454000  454000  546000  602000
-					 662000  694000 1020000>;
+					 662000  694000  980000>;
 
 				qcom,mem-acc-voltage = <1 1 1 2 2 2 2>;
 				qcom,system-voltage =
@@ -737,7 +737,7 @@
 
 				qcom,cpr-voltage-ceiling =
 					< 644000  644000  644000  708000  788000
-					 988000 988000 988000>;
+					  988000  988000  988000>;
 
 				qcom,cpr-voltage-floor =
 					<508000  508000  516000  572000  632000
@@ -861,7 +861,7 @@
 					/* Speed-bin 1 */
 					<7 7 7 7 7 7 7 7>,
 
-					/* Speed-bin 1 */
+					/* Speed-bin 2 */
 					<0 0 0 0 0 0 0 0>,
 
 					/* Speed-bin 3 */
@@ -886,13 +886,15 @@
 					/* Speed-bin 4 */
 					<2 3 4 6 7>;
 
+				/* Slightly raised upper ceiling for better 1.95GHz/2.15GHz/2.45GHz transient stability */
 				qcom,cpr-voltage-ceiling =
 					<644000  644000  708000  788000
-					 908000  908000 988000>;
+					 948000  948000 1020000>;
 
+				/* Aligned corner 7 floor to 764000 (exact 4000uV step multiple) */
 				qcom,cpr-voltage-floor =
 					<508000  516000  572000  632000
-					 664000  704000  762000>;
+					 664000  704000  764000>;
 
 				qcom,corner-frequencies =
 					/* Speed bin 0 */
