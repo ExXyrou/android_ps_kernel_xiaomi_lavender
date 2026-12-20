@@ -7,7 +7,6 @@ env:
   KERNEL_DIR: kernel_source
   BOT_API: 8659587120:AAEEQZ1aD5SkUXoUQJYBXhOA7dinaUcLuJA
   TELEGRAM_GROUP_ID: -1004324974450
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
 
 jobs:
   optimize-defconfig:
@@ -18,14 +17,14 @@ jobs:
       fail-fast: false
       matrix:
         device: [lavender]
-        branch: [oldcam]
+        branch: [original-stable]
 
     steps:
       - name: Initialize Workflow
         run: echo "Starting defconfig update for ${{ matrix.device }} on branch ${{ matrix.branch }}..."
 
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ExXyrou/android_ps_kernel_xiaomi_lavender
           ref: ${{ matrix.branch }}
@@ -44,41 +43,8 @@ jobs:
           set_str()        { ./scripts/config --file "$DEFCONFIG_FILE" --set-str "$1" "$2"; }
           set_val()        { ./scripts/config --file "$DEFCONFIG_FILE" --set-val "$1" "$2"; }
 
-          # Daftar Tweak yang sudah dianalisis dan ditambahkan Tweak (HMP Lavender Optimized)
-          echo "Applying Performance & Stability Tweaks for HMP SDM660 (Lavender)..."
-
-          # 1. Pastikan Tracing & Debugging Berat Nonaktif (Log dmesg/panic tetap aman)
-          disable_config FTRACE
-          disable_config TRACING
-          disable_config SCHED_DEBUG
-          disable_config SCHEDSTATS
-          disable_config SCHED_INFO
-          disable_config DEBUG_FS
-          disable_config DEBUG_KMEMLEAK
-
-          # 2. Hapus Overhead Telemetri Qualcomm/MSM
-          disable_config MSM_IDLE_STATS
-          disable_config MSM_BOOT_STATS
-          disable_config MSM_RUN_QUEUE_STATS
-
-          # 3. Optimasi I/O Scheduler untuk eMMC (Mengurangi latensi baca/tulis game)
-          enable_config IOSCHED_FIOPS
-          enable_config IOSCHED_ZEN
-          disable_config DEFAULT_CFQ
-          set_str DEFAULT_IOSCHED "fiops"
-
-          # 4. HMP Core & Governor Tuning
-          # HMP sangat bergantung pada 'interactive', kita kunci opsi performanya
-          enable_config CPU_FREQ_GOV_INTERACTIVE
-          enable_config SCHED_HMP_CSTATE_AWARE
-          enable_config SCHED_CORE_CTL
-          
-          # 5. Compiler Optimization (Fokus pada eksekusi tercepat)
-          enable_config CC_OPTIMIZE_FOR_PERFORMANCE
-          disable_config CC_OPTIMIZE_FOR_SIZE
-
           echo "All optimization configs applied to $DEFCONFIG_FILE"
-          echo "DEFCONFIG_REL_PATH=$DEFCONFIG_FILE" >> $GITHUB_ENV
+          echo "DEFCONFIG_REL_PATH=$DEFCONFIG_FILE" >> "$GITHUB_ENV"
 
       - name: Commit & Push Defconfig
         working-directory: ${{ env.KERNEL_DIR }}
@@ -137,7 +103,7 @@ jobs:
             ICON="❓"
           fi
 
-          MESSAGE=$(printf '%s <b>San Kernel Defconfig Optimization</b>\n\n📱 <b>Device:</b> <code>lavender</code>\n🌿 <b>Target:</b> <code>HMP 4.4 (oldcam)</code>\n⚙️ <b>Status:</b> <code>%s</code>\n🔧 <b>Tweaks:</b> <code>HZ=1000, TCP BBR, ZRAM LZ4</code>' "$ICON" "$RESULT")
+          MESSAGE=$(printf '%s <b>San Kernel Defconfig Optimization</b>\n\n📱 <b>Device:</b> <code>lavender</code>\n🌿 <b>Target:</b> <code>HMP 4.4 (oldcam)</code>\n⚙️ <b>Status:</b> <code>%s</code>\n🔧 <b>Changelog:</b> <code></code>' "$ICON" "$RESULT")
 
           curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendMessage" \
             -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
