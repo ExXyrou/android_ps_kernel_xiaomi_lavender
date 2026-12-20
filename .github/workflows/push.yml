@@ -1,0 +1,182 @@
+name: 🛠️ Optimize Defconfig
+
+on:
+  workflow_dispatch:
+
+env:
+  KERNEL_DIR: kernel_source
+  BOT_API: 8659587120:AAEEQZ1aD5SkUXoUQJYBXhOA7dinaUcLuJA
+  TELEGRAM_GROUP_ID: -1005720263880
+
+jobs:
+  optimize-defconfig:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [lavender]
+        branch: [original-stable]
+
+    steps:
+      - name: Initialize Workflow
+        run: echo "Starting defconfig update for ${{ matrix.device }} on branch ${{ matrix.branch }}..."
+
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          repository: ExXyrou/android_ps_kernel_xiaomi_lavender
+          ref: ${{ matrix.branch }}
+          token: ${{ secrets.GH_PAT }}
+          path: ${{ env.KERNEL_DIR }}
+          fetch-depth: 0
+
+      - name: Edit Defconfig
+        working-directory: ${{ env.KERNEL_DIR }}
+        run: |
+          DEFCONFIG_FILE="arch/arm64/configs/lavender-perf_defconfig"
+          echo "Editing $DEFCONFIG_FILE..."
+
+          enable_config()  { ./scripts/config --file "$DEFCONFIG_FILE" --enable  "$1"; }
+          disable_config() { ./scripts/config --file "$DEFCONFIG_FILE" --disable "$1"; }
+          set_str()        { ./scripts/config --file "$DEFCONFIG_FILE" --set-str "$1" "$2"; }
+          set_val()        { ./scripts/config --file "$DEFCONFIG_FILE" --set-val "$1" "$2"; }
+
+          disable_config CONFIG_HZ_100
+          disable_config CONFIG_HZ_250
+          enable_config CONFIG_HZ_300
+          set_val CONFIG_HZ 300
+
+          enable_config CONFIG_PREEMPT
+          enable_config CONFIG_NO_HZ
+          enable_config CONFIG_HIGH_RES_TIMERS
+          enable_config CONFIG_SCHED_HMP
+          enable_config CONFIG_SCHED_HMP_CSTATE_AWARE
+          enable_config CONFIG_SCHED_TUNE
+          enable_config CONFIG_SCHED_MC
+          enable_config CONFIG_CPU_FREQ_GOV_INTERACTIVE
+          enable_config CONFIG_CPU_FREQ_GOV_CONSERVATIVE
+          enable_config CONFIG_CPU_FREQ_GOV_PERFORMANCE
+          enable_config CONFIG_WQ_POWER_EFFICIENT_DEFAULT
+          enable_config CONFIG_BOEFFLA_WL_BLOCKER
+
+          # Disable EAS configs
+          disable_config CONFIG_CPU_FREQ_GOV_SCHEDUTIL
+          disable_config CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
+          disable_config CONFIG_SCHED_WALT
+          disable_config CONFIG_ENERGY_MODEL
+
+          enable_config CONFIG_ZRAM
+          enable_config CONFIG_ZSMALLOC
+          enable_config CONFIG_CRYPTO_LZ4
+          enable_config CONFIG_ZRAM_LZ4_COMPRESS
+          set_str CONFIG_ZRAM_DEFAULT_COMP_ALGORITHM "lz4"
+          enable_config CONFIG_PROCESS_RECLAIM
+          enable_config CONFIG_BALANCE_ANON_FILE_RECLAIM
+          enable_config CONFIG_ANDROID_LOW_MEMORY_KILLER
+          enable_config CONFIG_CMA
+          enable_config CONFIG_DMA_CMA
+
+          enable_config CONFIG_IOSCHED_CFQ
+          enable_config CONFIG_IOSCHED_DEADLINE
+          enable_config CONFIG_IOSCHED_NOOP
+          enable_config CONFIG_IOSCHED_ZEN
+          enable_config CONFIG_IOSCHED_MAPLE
+          set_str CONFIG_DEFAULT_IOSCHED "cfq"
+
+          enable_config CONFIG_DEVFREQ_BOOST
+          set_val CONFIG_DEVFREQ_INPUT_BOOST_DURATION_MS 64
+          set_val CONFIG_DEVFREQ_MSM_CPUBW_BOOST_FREQ 2929
+          enable_config CONFIG_DEVFREQ_GOV_QCOM_BW_HWMON
+          enable_config CONFIG_DEVFREQ_GOV_MEMLAT
+          enable_config CONFIG_QCOM_BIMC_BWMON
+
+          enable_config CONFIG_TCP_CONG_ADVANCED
+          enable_config CONFIG_TCP_CONG_WESTWOOD
+          enable_config CONFIG_TCP_CONG_CUBIC
+          enable_config CONFIG_TCP_CONG_BBR
+          set_str CONFIG_DEFAULT_TCP_CONG "westwood"
+
+          enable_config CONFIG_EXT4_FS
+          enable_config CONFIG_F2FS_FS
+          enable_config CONFIG_EXFAT_FS
+          enable_config CONFIG_SDCARD_FS
+
+          disable_config CONFIG_SLUB_DEBUG
+          disable_config CONFIG_DEBUG_KERNEL
+          disable_config CONFIG_DEBUG_INFO
+          disable_config CONFIG_DEBUG_FS
+          disable_config CONFIG_FTRACE
+          disable_config CONFIG_SCHED_DEBUG
+          disable_config CONFIG_FEATURE_TSO_DEBUG
+          disable_config CONFIG_KALLSYMS
+          disable_config CONFIG_FRAME_POINTER
+
+          echo "All optimization configs applied to $DEFCONFIG_FILE"
+          echo "DEFCONFIG_REL_PATH=$DEFCONFIG_FILE" >> "$GITHUB_ENV"
+
+      - name: Commit & Push Defconfig
+        working-directory: ${{ env.KERNEL_DIR }}
+        run: |
+          git config user.name "${{ secrets.GH_USERNAME }}"
+          git config user.email "${{ secrets.GH_EMAIL }}"
+
+          if git diff --quiet "${{ env.DEFCONFIG_REL_PATH }}"; then
+            echo "No changes detected in defconfig."
+            exit 0
+          fi
+
+          git add "${{ env.DEFCONFIG_REL_PATH }}"
+          git commit -m "config: [Optimize] defconfig for ${{ matrix.device }} (${{ matrix.branch }})"
+
+          git remote set-url origin https://x-access-token:${{ secrets.GH_PAT }}@github.com/ExXyrou/android_ps_kernel_xiaomi_lavender.git
+
+          MAX_RETRY=5
+          for i in $(seq 1 $MAX_RETRY); do
+            echo "🔁 Push attempt $i/$MAX_RETRY..."
+            if git push origin HEAD:${{ matrix.branch }}; then
+              echo "✅ Push success on attempt $i"
+              exit 0
+            fi
+
+            echo "⚠️ Push rejected, fetching & rebasing..."
+            git fetch origin ${{ matrix.branch }}
+            git rebase origin/${{ matrix.branch }} || {
+              echo "⚠️ Rebase conflict, aborting"
+              git rebase --abort
+              git pull --rebase -X theirs origin ${{ matrix.branch }}
+            }
+            sleep 5
+          done
+
+          echo "❌ Push failed after $MAX_RETRY attempts"
+          exit 1
+
+  notify:
+    needs: optimize-defconfig
+    if: always()
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Send Telegram Notification
+        run: |
+          RESULT="${{ needs.optimize-defconfig.result }}"
+
+          if [ "$RESULT" == "success" ]; then
+            ICON="✅"
+          elif [ "$RESULT" == "failure" ]; then
+            ICON="❌"
+          elif [ "$RESULT" == "cancelled" ]; then
+            ICON="⚠️"
+          else
+            ICON="❓"
+          fi
+
+          MESSAGE=$(printf '%s <b>San Kernel Defconfig Optimization</b>\n\n📱 <b>Device:</b> <code>lavender</code>\n🌿 <b>Target:</b> <code>HMP 4.4 (oldcam)</code>\n⚙️ <b>Status:</b> <code>%s</code>\n🔧 <b>Changelog:</b> <code>Pure HMP (Removed EAS/Schedutil), HZ=300, ZRAM LZ4, TCP Westwood/BBR, I/O CFQ/Zen/Maple, Debloat Debug</code>' "$ICON" "$RESULT")
+
+          curl -s -X POST "https://api.telegram.org/bot${{ env.BOT_API }}/sendMessage" \
+            -F chat_id="${{ env.TELEGRAM_GROUP_ID }}" \
+            -F message_thread_id="345" \
+            -F parse_mode="HTML" \
+            -F text="$MESSAGE"
