@@ -11,7 +11,6 @@ on:
         options:
           - original-stable
           - overclock
-          - overclock_custom-volt
       LOCALVERSION:
         description: '🏷️ Custom Kernel Name (e.g., MyKernel-v1.0)'
         required: true
