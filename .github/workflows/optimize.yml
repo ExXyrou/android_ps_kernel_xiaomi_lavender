@@ -6,7 +6,7 @@ on:
 env:
   KERNEL_DIR: kernel_source
   BOT_API: 8659587120:AAEEQZ1aD5SkUXoUQJYBXhOA7dinaUcLuJA
-  TELEGRAM_GROUP_ID: -1004324974450
+  TELEGRAM_GROUP_ID: -1005720263880
 
 jobs:
   optimize-defconfig:
