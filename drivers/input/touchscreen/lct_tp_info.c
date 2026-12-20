@@ -214,7 +214,7 @@ static ssize_t lct_sys_tp_info_show(struct device *dev, struct device_attribute 
 		lct_tp_p->pfun(TP_CALLBACK_CMD_INFO);
 
 	if(NULL == lct_tp_p->tp_info_buf)
-		rc = sprintf(buf, "No touchpad\n");
+		rc = sprintf(buf,"No touchpad\n");
 	else
 		rc = sprintf(buf, "%s", (strlen(lct_tp_p->tp_info_buf) ? lct_tp_p->tp_info_buf : "Unknown touchpad"));
 
@@ -229,7 +229,7 @@ static ssize_t lct_sys_tp_lockdown_info_show(struct device *dev, struct device_a
 		lct_tp_p->pfun(TP_CALLBACK_CMD_LOCKDOWN);
 
 	if(NULL == lct_tp_p->tp_lockdown_info_buf)
-		rc = sprintf(buf, "No touchpad\n");
+		rc = sprintf(buf,"No touchpad\n");
 	else
 		rc = sprintf(buf, "%s", (strlen(lct_tp_p->tp_lockdown_info_buf) ? lct_tp_p->tp_lockdown_info_buf : "Unknown touchpad"));
 

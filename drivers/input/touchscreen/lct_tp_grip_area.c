@@ -125,7 +125,7 @@ static ssize_t lct_proc_tp_grip_area_read(struct file *file, char __user *buf, s
 			TP_LOGE("get screen angle failed!\n");
 			goto out;
 		}
-		lct_tp_p->screen_angle = ret;
+		lct_tp_p->screen_angle = ret; 
 	}
 	cnt = sprintf(page, "%u\n", lct_tp_p->screen_angle);
 	cnt = simple_read_from_buffer(buf, size, ppos, page, cnt);
