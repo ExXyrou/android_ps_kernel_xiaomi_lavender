@@ -35,7 +35,8 @@ static struct workqueue_struct *cpu_boost_wq;
 static struct work_struct input_boost_work;
 static bool input_boost_enabled;
 
-static unsigned int input_boost_ms = 40;
+/* Optimasi: 80ms adalah sweet spot untuk responsivitas UI & efisiensi baterai */
+static unsigned int input_boost_ms = 80;
 module_param(input_boost_ms, uint, 0644);
 
 static bool sched_boost_on_input;
@@ -45,7 +46,9 @@ static bool sched_boost_active;
 
 static struct delayed_work input_boost_rem;
 static u64 last_input_time;
-#define MIN_INPUT_INTERVAL (150 * USEC_PER_MSEC)
+
+/* Optimasi: Selaraskan interval minimum dengan durasi boost (80ms) */
+#define MIN_INPUT_INTERVAL (80 * USEC_PER_MSEC)
 
 static int set_input_boost_freq(const char *buf, const struct kernel_param *kp)
 {
@@ -74,12 +77,15 @@ static int set_input_boost_freq(const char *buf, const struct kernel_param *kp)
 	for (i = 0; i < ntokens; i += 2) {
 		if (sscanf(cp, "%u:%u", &cpu, &val) != 2)
 			return -EINVAL;
-		if (cpu > num_possible_cpus())
+		if (cpu >= num_possible_cpus())
 			return -EINVAL;
 
 		per_cpu(sync_info, cpu).input_boost_freq = val;
 		cp = strchr(cp, ' ');
-		cp++;
+		if (!cp && (i + 2) < ntokens)
+			return -EINVAL;
+		if (cp)
+			cp++;
 	}
 
 check_enable:
@@ -118,12 +124,6 @@ module_param_cb(input_boost_freq, &param_ops_input_boost_freq, NULL, 0644);
  * The CPUFREQ_ADJUST notifier is used to override the current policy min to
  * make sure policy min >= boost_min. The cpufreq framework then does the job
  * of enforcing the new policy.
- *
- * The sync kthread needs to run on the CPU in question to avoid deadlocks in
- * the wake up code. Achieve this by binding the thread to the respective
- * CPU. But a CPU going offline unbinds threads from that CPU. So, set it up
- * again each time the CPU comes back up. We can use CPUFREQ_START to figure
- * out a CPU is coming online instead of registering for hotplug notifiers.
  */
 static int boost_adjust_notify(struct notifier_block *nb, unsigned long val,
 				void *data)
@@ -196,34 +196,40 @@ static void do_input_boost(struct work_struct *work)
 {
 	unsigned int i, ret;
 	struct cpu_sync *i_sync_info;
+	bool need_policy_update = false;
 
 	cancel_delayed_work_sync(&input_boost_rem);
-	if (sched_boost_active) {
-		sched_set_boost(0);
-		sched_boost_active = false;
-	}
 
 	/* Set the input_boost_min for all CPUs in the system */
 	pr_debug("Setting input boost min for all CPUs\n");
 	for_each_possible_cpu(i) {
 		i_sync_info = &per_cpu(sync_info, i);
-		i_sync_info->input_boost_min = i_sync_info->input_boost_freq;
+		if (i_sync_info->input_boost_min != i_sync_info->input_boost_freq) {
+			i_sync_info->input_boost_min = i_sync_info->input_boost_freq;
+			need_policy_update = true;
+		}
 	}
 
-	/* Update policies for all online CPUs */
-	update_policy_online();
+	/* Hanya update policy jika nilai min benar-benar berubah (menghemat overhead) */
+	if (need_policy_update)
+		update_policy_online();
 
-	/* Enable scheduler boost to migrate tasks to big cluster */
-	if (sched_boost_on_input) {
+	/* Enable scheduler boost hanya jika belum aktif (mencegah toggle berulang) */
+	if (sched_boost_on_input && !sched_boost_active) {
 		ret = sched_set_boost(1);
 		if (ret)
 			pr_err("cpu-boost: HMP boost enable failed\n");
 		else
 			sched_boost_active = true;
+	} else if (!sched_boost_on_input && sched_boost_active) {
+		ret = sched_set_boost(0);
+		if (ret)
+			pr_err("cpu-boost: HMP boost disable failed\n");
+		sched_boost_active = false;
 	}
 
 	queue_delayed_work(cpu_boost_wq, &input_boost_rem,
-					msecs_to_jiffies(input_boost_ms));
+			   msecs_to_jiffies(input_boost_ms));
 }
 
 static void cpuboost_input_event(struct input_handle *handle,
@@ -241,8 +247,8 @@ static void cpuboost_input_event(struct input_handle *handle,
 	if (work_pending(&input_boost_work))
 		return;
 
+	last_input_time = now;
 	queue_work(cpu_boost_wq, &input_boost_work);
-	last_input_time = ktime_to_us(ktime_get());
 }
 
 static int cpuboost_input_connect(struct input_handler *handler,
@@ -321,7 +327,8 @@ static int cpu_boost_init(void)
 	int cpu, ret;
 	struct cpu_sync *s;
 
-	cpu_boost_wq = alloc_workqueue("cpuboost_wq", WQ_HIGHPRI, 0);
+	/* Optimasi: WQ_HIGHPRI | WQ_UNBOUND agar responsif di core mana saja yang tersedia */
+	cpu_boost_wq = alloc_workqueue("cpuboost_wq", WQ_HIGHPRI | WQ_UNBOUND, 0);
 	if (!cpu_boost_wq)
 		return -EFAULT;
 
