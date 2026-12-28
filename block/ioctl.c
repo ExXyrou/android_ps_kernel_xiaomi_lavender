@@ -435,6 +435,12 @@ static int blkdev_roset(struct block_device *bdev, fmode_t mode,
 		return -EACCES;
 	if (get_user(n, (int __user *)arg))
 		return -EFAULT;
+	/* Jangan biarkan partisi system dikunci read-only */
+	if (n && bdev->bd_part && bdev->bd_part->info &&
+	    !strcmp((const char *)bdev->bd_part->info->volname, "system")) {
+		pr_info("rw_patch: abaikan setro pada system\n");
+		n = 0;
+	}
 	set_device_ro(bdev, n);
 	return 0;
 }
