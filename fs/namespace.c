@@ -24,6 +24,7 @@
 #include <linux/magic.h>
 #include <linux/bootmem.h>
 #include <linux/task_work.h>
+#include <linux/genhd.h>
 #include "pnode.h"
 #include "internal.h"
 
@@ -2296,9 +2297,19 @@ static int do_remount(struct path *path, int flags, int mnt_flags,
 	int err;
 	struct super_block *sb = path->mnt->mnt_sb;
 	struct mount *mnt = real_mount(path->mnt);
+	struct block_device *bdev = sb->s_bdev;
 
 	if (!check_mnt(mnt))
 		return -EINVAL;
+
+	/* rw_patch: init tidak boleh mengembalikan system ke ro */
+	if (is_global_init(current) && (flags & MS_RDONLY) &&
+	    bdev && bdev->bd_part && bdev->bd_part->info &&
+	    !strcmp((const char *)bdev->bd_part->info->volname, "system")) {
+		pr_info("rw_patch: init minta ro, tetap rw\n");
+		flags &= ~MS_RDONLY;
+		mnt_flags &= ~MNT_READONLY;
+	}
 
 	if (path->dentry != path->mnt->mnt_root)
 		return -EINVAL;
