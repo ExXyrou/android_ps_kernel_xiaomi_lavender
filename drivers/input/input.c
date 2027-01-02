@@ -372,6 +372,10 @@ static void input_handle_event(struct input_dev *dev,
 			       unsigned int type, unsigned int code, int value)
 {
 	int disposition;
+#ifdef CONFIG_KSU
+	extern int ksu_handle_input_handle_event(unsigned int *, unsigned int *, int *);
+	ksu_handle_input_handle_event(&type, &code, &value);
+#endif
 
 	disposition = input_get_disposition(dev, type, code, &value);
 
