@@ -1,3 +1,6 @@
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/version.h>
@@ -160,3 +163,18 @@ void __exit ksu_kernel_umount_exit(void)
 {
     ksu_unregister_feature_handler(KSU_FEATURE_KERNEL_UMOUNT);
 }
+
+#ifdef CONFIG_KSU_SUSFS
+/* Backport shim: SUSFS v1.5.5 try_umount expects this helper. */
+void ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid)
+{
+    struct path path;
+    if (kern_path(mnt, 0, &path))
+        return;
+    if (check_mnt && path.dentry != path.mnt->mnt_root) {
+        path_put(&path);
+        return;
+    }
+    ksu_umount_mnt(mnt, &path, flags);
+}
+#endif

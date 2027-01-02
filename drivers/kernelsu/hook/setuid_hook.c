@@ -1,3 +1,6 @@
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 #include <linux/compiler.h>
 #include <linux/version.h>
 #include <linux/slab.h>

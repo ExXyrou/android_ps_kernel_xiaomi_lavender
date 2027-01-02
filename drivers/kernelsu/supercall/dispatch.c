@@ -1466,3 +1466,58 @@ void ksu_supercall_cleanup_state(void)
     }
     up_write(&mount_list_lock);
 }
+
+#ifdef CONFIG_KSU_SUSFS
+/* Backport shim: SUSFS v1.5.5 userspace tool uses
+ * prctl(0xDEADBEEF, CMD_SUSFS_*, &info, NULL, &error). */
+int ksu_susfs_prctl_handler(int option, unsigned long arg2, unsigned long arg3,
+                            unsigned long arg4, unsigned long arg5)
+{
+    int error = -ENOTSUPP;
+    void __user *arg = (void __user *)arg3;
+
+    if (option != (int)0xDEADBEEF || current_uid().val != 0)
+        return -ENOSYS;
+
+    switch (arg2) {
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+    case CMD_SUSFS_ADD_SUS_PATH: error = susfs_add_sus_path(arg); break;
+    case CMD_SUSFS_ADD_SUS_PATH_LOOP: error = susfs_add_sus_path_loop(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+    case CMD_SUSFS_ADD_SUS_MOUNT: error = susfs_add_sus_mount(arg); break;
+    case CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS:
+        error = susfs_set_hide_sus_mnts_for_non_su_procs(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+    case CMD_SUSFS_ADD_SUS_KSTAT:
+    case CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY: error = susfs_add_sus_kstat(arg); break;
+    case CMD_SUSFS_UPDATE_SUS_KSTAT: error = susfs_update_sus_kstat(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+    case CMD_SUSFS_ADD_TRY_UMOUNT: error = susfs_add_try_umount(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+    case CMD_SUSFS_SET_UNAME: error = susfs_set_uname(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+    case CMD_SUSFS_ENABLE_LOG: error = susfs_enable_log(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+    case CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG:
+        error = susfs_set_cmdline_or_bootconfig(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+    case CMD_SUSFS_ADD_OPEN_REDIRECT: error = susfs_add_open_redirect(arg); break;
+#endif
+    case CMD_SUSFS_SHOW_VERSION: error = susfs_show_version(arg); break;
+    case CMD_SUSFS_SHOW_ENABLED_FEATURES: error = susfs_get_enabled_features(arg); break;
+    case CMD_SUSFS_SHOW_VARIANT: error = susfs_show_variant(arg); break;
+    default:
+        return -ENOSYS;
+    }
+    if (arg5 && copy_to_user((int __user *)arg5, &error, sizeof(error)))
+        return -EFAULT;
+    return 0;
+}
+#endif
