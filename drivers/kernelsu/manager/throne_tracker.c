@@ -1,3 +1,6 @@
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 #include "ksu.h"
 #include "linux/cred.h"
 #include <linux/err.h>
