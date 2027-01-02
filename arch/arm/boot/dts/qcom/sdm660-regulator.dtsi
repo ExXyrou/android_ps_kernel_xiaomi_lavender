@@ -736,12 +736,12 @@
 					<2 3 4 5 8>;
 
 				qcom,cpr-voltage-ceiling =
-					< 644000  644000  644000  708000  788000
-					  988000  988000  988000>;
+					< 564000  564000  564000  628000  708000
+					  908000  908000  908000>;
 
 				qcom,cpr-voltage-floor =
-					<508000  508000  516000  572000  632000
-					 664000  704000  764000>;
+					<428000  428000  436000  492000  552000
+					 584000  624000  684000>;
 
 				qcom,corner-frequencies =
 					/* Speed bin 0 */
@@ -888,13 +888,13 @@
 
 				/* Slightly raised upper ceiling for better transient stability */
 				qcom,cpr-voltage-ceiling =
-					<644000  644000  708000  788000
-					 948000  948000 1020000>;
+					<564000  564000  628000  708000
+					 868000  868000 1040000>;
 
 				/* Aligned corner 7 floor to 764000 (exact 4000uV step multiple) */
 				qcom,cpr-voltage-floor =
-					<508000  516000  572000  632000
-					 664000  704000  764000>;
+					<428000  436000  492000  552000
+					 584000  624000  784000>;
 
 				qcom,corner-frequencies =
 					/* Speed bin 0 */
