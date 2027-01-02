@@ -54,6 +54,20 @@ struct umount_tw {
 
 int ksu_handle_umount(uid_t old_uid, uid_t new_uid)
 {
+#ifdef CONFIG_KSU_SUSFS
+    /* Backport shim: mark non-root user app procs for SUSFS sus_path/
+     * sus_mount hiding (upstream sets this in ksu_handle_setuid), and
+     * run SUSFS try_umount list. */
+    if ((is_appuid(new_uid) || is_isolated_process(new_uid)) &&
+        ksu_uid_should_umount(new_uid)) {
+        task_lock(current);
+        current->susfs_task_state |= TASK_STRUCT_NON_ROOT_USER_APP_PROC;
+        task_unlock(current);
+#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+        susfs_try_umount(new_uid);
+#endif
+    }
+#endif
     // if there isn't any module mounted, just ignore it!
     if (!ksu_module_mounted) {
         return 0;
@@ -121,3 +135,19 @@ void __exit ksu_kernel_umount_exit(void)
 {
     ksu_unregister_feature_handler(KSU_FEATURE_KERNEL_UMOUNT);
 }
+
+#ifdef CONFIG_KSU_SUSFS
+/* Backport shim: SUSFS v1.5.5 try_umount expects this helper.
+ * check_mnt=true: only umount when it is a real mountpoint root. */
+void ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid)
+{
+    struct path path;
+    if (kern_path(mnt, 0, &path))
+        return;
+    if (check_mnt && path.dentry != path.mnt->mnt_root) {
+        path_put(&path);
+        return;
+    }
+    ksu_umount_mnt(mnt, &path, flags);
+}
+#endif

@@ -427,69 +427,69 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
         switch(cmd) {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
         case CMD_SUSFS_ADD_SUS_PATH:
-            susfs_add_sus_path(arg);
+            susfs_add_sus_path(*arg);
             return 0;
         case CMD_SUSFS_ADD_SUS_PATH_LOOP:
-            susfs_add_sus_path_loop(arg);
+            susfs_add_sus_path_loop(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
          case CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS:
-            susfs_set_hide_sus_mnts_for_non_su_procs(arg);
+            susfs_set_hide_sus_mnts_for_non_su_procs(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
         case CMD_SUSFS_ADD_SUS_KSTAT:
-            susfs_add_sus_kstat(arg);
+            susfs_add_sus_kstat(*arg);
             return 0;
         case CMD_SUSFS_UPDATE_SUS_KSTAT:
-            susfs_update_sus_kstat(arg);
+            susfs_update_sus_kstat(*arg);
             return 0;
         case CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY:
-            susfs_add_sus_kstat(arg);
+            susfs_add_sus_kstat(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
         case CMD_SUSFS_SET_UNAME:
-            susfs_set_uname(arg);
+            susfs_set_uname(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
 #ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
         case CMD_SUSFS_ENABLE_LOG:
-            susfs_enable_log(arg);
+            susfs_enable_log(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
 #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
         case CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG:
-            susfs_set_cmdline_or_bootconfig(arg);
+            susfs_set_cmdline_or_bootconfig(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
         case CMD_SUSFS_ADD_OPEN_REDIRECT:
-            susfs_add_open_redirect(arg);
+            susfs_add_open_redirect(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
         case CMD_SUSFS_ADD_SUS_MAP:
-            susfs_add_sus_map(arg);
+            susfs_add_sus_map(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
         case CMD_SUSFS_SET_PRIORITY_UID_FILTER:
-            susfs_set_priority_uid_filter(arg);
+            susfs_set_priority_uid_filter(*arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
         case CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING:
-            susfs_set_avc_log_spoofing(arg);
+            susfs_set_avc_log_spoofing(*arg);
             return 0;
         case CMD_SUSFS_SHOW_ENABLED_FEATURES:
-            susfs_get_enabled_features(arg);
+            susfs_get_enabled_features(*arg);
             return 0;
         case CMD_SUSFS_SHOW_VARIANT:
-            susfs_show_variant(arg);
+            susfs_show_variant(*arg);
             return 0;
         case CMD_SUSFS_SHOW_VERSION:
-            susfs_show_version(arg);
+            susfs_show_version(*arg);
             return 0;
         default:
             return -EINVAL;
@@ -1073,3 +1073,59 @@ void __init ksu_supercall_dump_commands(void)
 void ksu_supercall_cleanup_state(void)
 {
 }
+
+#ifdef CONFIG_KSU_SUSFS
+/* Backport shim: SUSFS v1.5.5 userspace tool uses
+ * prctl(0xDEADBEEF, CMD_SUSFS_*, &info, NULL, &error) instead of the
+ * newer reboot-magic supercall. Route it to the same handlers. */
+int ksu_susfs_prctl_handler(int option, unsigned long arg2, unsigned long arg3,
+                            unsigned long arg4, unsigned long arg5)
+{
+    int error = -ENOTSUPP;
+    void __user *arg = (void __user *)arg3;
+
+    if (option != (int)KSU_INSTALL_MAGIC1 || current_uid().val != 0)
+        return -ENOSYS;
+
+    switch (arg2) {
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+    case CMD_SUSFS_ADD_SUS_PATH: error = susfs_add_sus_path(arg); break;
+    case CMD_SUSFS_ADD_SUS_PATH_LOOP: error = susfs_add_sus_path_loop(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+    case CMD_SUSFS_ADD_SUS_MOUNT: error = susfs_add_sus_mount(arg); break;
+    case CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS:
+        error = susfs_set_hide_sus_mnts_for_non_su_procs(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+    case CMD_SUSFS_ADD_SUS_KSTAT:
+    case CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY: error = susfs_add_sus_kstat(arg); break;
+    case CMD_SUSFS_UPDATE_SUS_KSTAT: error = susfs_update_sus_kstat(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
+    case CMD_SUSFS_ADD_TRY_UMOUNT: error = susfs_add_try_umount(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+    case CMD_SUSFS_SET_UNAME: error = susfs_set_uname(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
+    case CMD_SUSFS_ENABLE_LOG: error = susfs_enable_log(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+    case CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG:
+        error = susfs_set_cmdline_or_bootconfig(arg); break;
+#endif
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+    case CMD_SUSFS_ADD_OPEN_REDIRECT: error = susfs_add_open_redirect(arg); break;
+#endif
+    case CMD_SUSFS_SHOW_VERSION: error = susfs_show_version(arg); break;
+    case CMD_SUSFS_SHOW_ENABLED_FEATURES: error = susfs_get_enabled_features(arg); break;
+    case CMD_SUSFS_SHOW_VARIANT: error = susfs_show_variant(arg); break;
+    default:
+        return -ENOSYS;
+    }
+    if (arg5 && copy_to_user((int __user *)arg5, &error, sizeof(error)))
+        return -EFAULT;
+    return 0;
+}
+#endif /* CONFIG_KSU_SUSFS */

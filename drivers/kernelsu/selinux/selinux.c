@@ -310,6 +310,12 @@ u32 susfs_get_sid_from_name(const char *secctx_name)
     return out_sid;
 }
 
+static inline u32 current_sid(void)
+{
+	const struct task_security_struct *tsec = selinux_cred(current_cred());
+	return tsec ? tsec->sid : 0;
+}
+
 u32 susfs_get_current_sid(void) {
     return current_sid();
 }
