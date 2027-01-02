@@ -2194,8 +2194,11 @@ static int unix_dgram_recvmsg(struct socket *sock, struct msghdr *msg,
 
 		sk_peek_offset_fwd(sk, size);
 
-		if (UNIXCB(skb).fp)
+		if (UNIXCB(skb).fp) {
+			spin_lock(&unix_gc_lock);
 			scm.fp = scm_fp_dup(UNIXCB(skb).fp);
+			spin_unlock(&unix_gc_lock);
+		}
 	}
 	err = (flags & MSG_TRUNC) ? skb->len - skip : size;
 
@@ -2439,8 +2442,11 @@ unlock:
 		} else {
 			/* It is questionable, see note in unix_dgram_recvmsg.
 			 */
-			if (UNIXCB(skb).fp)
+			if (UNIXCB(skb).fp) {
+				spin_lock(&unix_gc_lock);
 				scm.fp = scm_fp_dup(UNIXCB(skb).fp);
+				spin_unlock(&unix_gc_lock);
+			}
 
 			sk_peek_offset_fwd(sk, chunk);
 

@@ -12,8 +12,10 @@
 #include <linux/slab.h>
 #include <linux/cred.h>
 #include <linux/mm.h>
+#include <linux/pagemap.h>
 #include <linux/printk.h>
 #include <linux/string_helpers.h>
+#include <linux/fs.h>
 
 #include <asm/uaccess.h>
 #include <asm/page.h>
@@ -26,6 +28,9 @@ static void seq_set_overflow(struct seq_file *m)
 static void *seq_buf_alloc(unsigned long size)
 {
 	void *buf;
+
+	if (size > MAX_RW_COUNT)
+		return NULL;
 	gfp_t gfp = GFP_KERNEL;
 
 	/*
